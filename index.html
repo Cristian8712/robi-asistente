@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Robi</title>
+<style>
+:root{--bg:#0b1020;--face:#141b33;--eye:#5ff3ff;--listen:#7dff9b;--think:#ffd25f;--err:#ff6b7a;--ink:#e8f6ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,Roboto,sans-serif;overflow:hidden;user-select:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#face{position:relative;width:min(86vw,120vh);height:min(52vw,56vh);background:var(--face);border-radius:12% / 18%;box-shadow:0 0 0 6px #1f2a4d,0 0 60px rgba(95,243,255,.15) inset;transition:box-shadow .3s}
+.eye{position:absolute;top:26%;width:20%;height:38%;background:var(--eye);border-radius:30%;box-shadow:0 0 30px var(--eye);transition:height .12s,top .12s,background .3s,box-shadow .3s,transform .4s}
+#eyeL{left:20%}#eyeR{right:20%}
+.pupil{position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;background:#0b1020;border-radius:50%;opacity:.55;transition:transform .4s}
+#mouth{position:absolute;left:50%;bottom:14%;width:26%;height:6%;margin-left:-13%;background:var(--eye);border-radius:20px;box-shadow:0 0 18px var(--eye);transition:height .08s,width .2s,margin .2s,border-radius .2s,background .3s}
+#cheekL,#cheekR{position:absolute;top:64%;width:10%;height:6%;border-radius:50%;background:#ff7eb6;opacity:.35}
+#cheekL{left:12%}#cheekR{right:12%}
+.blink .eye{height:4%!important;top:43%!important}
+/* estados */
+.listening .eye,.listening #mouth{background:var(--listen);box-shadow:0 0 34px var(--listen)}
+.listening .eye{transform:scale(1.12)}
+.listening #face{box-shadow:0 0 0 6px var(--listen),0 0 60px rgba(125,255,155,.25) inset}
+.thinking .eye,.thinking #mouth{background:var(--think);box-shadow:0 0 30px var(--think)}
+.thinking .eye{height:22%;top:34%}
+.thinking .pupil{transform:translate(-40%,-60%)}
+.thinking #mouth{width:10%;margin-left:-5%;border-radius:50%;height:9%}
+.error .eye,.error #mouth{background:var(--err);box-shadow:0 0 30px var(--err)}
+.happy #mouth{height:14%;border-radius:0 0 60px 60px}
+#status{margin-top:3vh;font-size:clamp(16px,3.2vw,26px);opacity:.8;min-height:1.5em;text-align:center}
+#caption{margin-top:1vh;max-width:90vw;font-size:clamp(18px,3.6vw,30px);text-align:center;min-height:2.8em;max-height:28vh;overflow:auto}
+#heard{font-size:clamp(14px,2.6vw,20px);opacity:.6;font-style:italic;min-height:1.3em;text-align:center}
+#gear{position:fixed;top:10px;right:10px;width:48px;height:48px;border:0;border-radius:50%;background:#1f2a4d;color:var(--ink);font-size:24px;opacity:.6}
+#actions{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+#actions button,#panel button{font:inherit;font-size:18px;padding:12px 20px;border:0;border-radius:14px;background:#2a3a6b;color:var(--ink)}
+#panel{position:fixed;inset:0;background:rgba(5,8,18,.96);display:none;overflow:auto;padding:24px}
+#panel.open{display:block}
+#panel h2{margin:0 0 12px}
+#panel label{display:block;margin:14px 0 4px}
+#panel input,#panel select{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid #3a4a7b;background:#141b33;color:var(--ink)}
+#panel .row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+#panel small{opacity:.7;display:block;margin-top:4px}
+#timer{position:fixed;top:12px;left:14px;font-size:clamp(18px,3vw,28px);color:var(--think)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="face">
+    <div class="eye" id="eyeL"><div class="pupil"></div></div>
+    <div class="eye" id="eyeR"><div class="pupil"></div></div>
+    <div id="cheekL"></div><div id="cheekR"></div>
+    <div id="mouth"></div>
+  </div>
+  <div id="status">Toca mi cara para hablar conmigo</div>
+  <div id="heard"></div>
+  <div id="caption"></div>
+</div>
+<div id="timer"></div>
+<div id="actions"></div>
+<button id="gear" aria-label="Ajustes">⚙</button>
+
+<div id="panel">
+  <h2>Ajustes del robot</h2>
+  <label for="cfgName">Nombre del robot</label>
+  <input id="cfgName" placeholder="Robi">
+  <label for="cfgKey">Clave de Gemini (API key)</label>
+  <input id="cfgKey" type="password" placeholder="AIza..." autocomplete="off">
+  <small>Se consigue gratis en aistudio.google.com → Get API key. Se guarda solo en esta tablet.</small>
+  <label for="cfgModel">Modelo de Gemini</label>
+  <input id="cfgModel" placeholder="gemini-flash-latest">
+  <small>Déjalo como está salvo que dé error de modelo.</small>
+  <label for="cfgVoice">Voz</label>
+  <select id="cfgVoice"></select>
+  <label for="cfgPitch">Tono de voz (más alto = más robot gracioso)</label>
+  <input id="cfgPitch" type="range" min="0.6" max="2" step="0.1">
+  <label for="cfgFollow">Después de contestar…</label>
+  <select id="cfgFollow"><option value="1">Volver a escuchar (conversación)</option><option value="0">Esperar a que me toquen</option></select>
+  <div class="row">
+    <button id="btnTest">Probar voz</button>
+    <button id="btnSave">Guardar y cerrar</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const app=document.body, face=$('face'), mouth=$('mouth');
+const store={get(k,d){try{const v=localStorage.getItem('robi_'+k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('robi_'+k,v)}catch(e){}}};
+const cfg={
+  name:store.get('name','Robi'),
+  key:store.get('key',''),
+  model:store.get('model','gemini-flash-latest'),
+  voice:store.get('voice',''),
+  pitch:parseFloat(store.get('pitch','1.3')),
+  follow:store.get('follow','1')
+};
+document.title=cfg.name;
+
+/* ---------- estados de la cara ---------- */
+let state='idle';
+function setState(s,msg){
+  state=s;
+  app.classList.remove('listening','thinking','speaking','error','happy');
+  if(s!=='idle')app.classList.add(s);
+  if(msg!==undefined)$('status').textContent=msg;
+}
+// parpadeo y mirar alrededor
+function blink(){app.classList.add('blink');setTimeout(()=>app.classList.remove('blink'),140)}
+setInterval(()=>{if(Math.random()<.5)blink();if(Math.random()<.2)setTimeout(blink,250)},2600);
+setInterval(()=>{
+  if(state!=='idle')return;
+  const x=(Math.random()-.5)*60,y=(Math.random()-.5)*40;
+  document.querySelectorAll('.pupil').forEach(p=>p.style.transform=`translate(${x}%,${y}%)`);
+},3000);
+// boca hablando
+let mouthTimer=null;
+function talkMouth(on){
+  clearInterval(mouthTimer);
+  if(on){mouthTimer=setInterval(()=>{mouth.style.height=(6+Math.random()*16)+'%'},110)}
+  else mouth.style.height='';
+}
+
+/* ---------- voz (hablar) ---------- */
+const synth=window.speechSynthesis;
+let voices=[];
+function loadVoices(){
+  voices=(synth?synth.getVoices():[]).filter(v=>/^es/i.test(v.lang));
+  const sel=$('cfgVoice');
+  sel.innerHTML=voices.map((v,i)=>`<option value="${i}">${v.name.replace(/[<>&]/g,'')} (${v.lang})</option>`).join('')||'<option>Voz por defecto</option>';
+  const idx=voices.findIndex(v=>v.name===cfg.voice);
+  sel.value=idx>=0?idx:(voices.findIndex(v=>/es-ES|es_ES/i.test(v.lang))>=0?voices.findIndex(v=>/es-ES|es_ES/i.test(v.lang)):0);
+}
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+
+function speak(text){
+  return new Promise(res=>{
+    $('caption').textContent=text;
+    if(!synth){res();return}
+    synth.cancel();
+    // Android corta textos largos: lo partimos en frases
+    const parts=text.replace(/\s+/g,' ').match(/[^.!?¡¿]+[.!?]*|[¡¿][^.!?]+[.!?]*/g)||[text];
+    const v=voices.find(v=>v.name===cfg.voice)||voices.find(v=>/es-ES|es_ES/i.test(v.lang))||voices[0];
+    let i=0;
+    setState('speaking',cfg.name+' está hablando…');talkMouth(true);
+    const next=()=>{
+      if(i>=parts.length){talkMouth(false);res();return}
+      const u=new SpeechSynthesisUtterance(parts[i++].trim());
+      u.lang='es-ES';if(v)u.voice=v;u.pitch=cfg.pitch;u.rate=1;
+      u.onend=next;u.onerror=next;
+      synth.speak(u);
+    };
+    next();
+  });
+}
+
+/* ---------- escuchar ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function listen(){
+  if(!SR){speak('Uy, este navegador no me deja escuchar. Prueba con Google Chrome.');return}
+  if(listening)return;
+  if(synth)synth.cancel();talkMouth(false);
+  rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.maxAlternatives=1;
+  let finalText='';
+  rec.onstart=()=>{listening=true;setState('listening','Te escucho…');$('heard').textContent='';$('caption').textContent=''};
+  rec.onresult=e=>{
+    let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)finalText=t}
+    $('heard').textContent='“'+t+'”';
+  };
+  rec.onerror=e=>{
+    listening=false;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){setState('error','Necesito permiso para usar el micrófono');}
+    else if(e.error==='no-speech'){setState('idle','Toca mi cara para hablar conmigo');}
+    else if(e.error==='network'){setState('error','Sin internet no puedo escucharte');}
+  };
+  rec.onend=()=>{
+    listening=false;
+    const t=(finalText||$('heard').textContent.replace(/[“”]/g,'')).trim();
+    if(t)handle(t);else if(state==='listening')setState('idle','Toca mi cara para hablar conmigo');
+  };
+  try{rec.start()}catch(e){listening=false}
+}
+
+/* ---------- cosas que hace sin IA ---------- */
+const jokes=[
+ '¿Qué le dice un jaguar a otro jaguar? Jaguar you.',
+ '¿Por qué el libro de matemáticas estaba triste? Porque tenía muchos problemas.',
+ '¿Qué hace una abeja en el gimnasio? ¡Zumba!',
+ '¿Cuál es el colmo de un robot? Tener nervios de acero y asustarse con un imán.',
+ '¿Qué le dice un semáforo a otro? No me mires, que me estoy cambiando.',
+ '¿Por qué los pájaros no usan Facebook? Porque ya tienen Twitter.',
+ '¿Qué le dijo el número uno al diez? Para ser como yo, tienes que ser sincero.',
+ '¿Cómo se despiden los químicos? Ácido un placer.',
+ '¿Qué le dice una iguana a su hermana gemela? Somos iguanitas.',
+ '¿Cuál es el café más peligroso del mundo? El ex-preso.'
+];
+let lastJoke=-1;
+const nums={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,quince:15,veinte:20,treinta:30};
+function toNum(w){return /^\d+$/.test(w)?parseInt(w,10):nums[w]}
+let timerEnd=0,timerInt=null;
+function startTimer(secs){
+  clearInterval(timerInt);timerEnd=Date.now()+secs*1000;
+  timerInt=setInterval(()=>{
+    const left=Math.max(0,Math.round((timerEnd-Date.now())/1000));
+    $('timer').textContent='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    if(left<=0){clearInterval(timerInt);$('timer').textContent='';alarm()}
+  },500);
+}
+function alarm(){
+  try{const ac=new (window.AudioContext||window.webkitAudioContext)();let t=ac.currentTime;
+    for(let i=0;i<6;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=i%2?880:660;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.start(t);o.stop(t+.3);t+=.35}}catch(e){}
+  setTimeout(()=>speak('¡Ding, ding! ¡Se acabó el tiempo!'),2200);
+}
+function showButton(label,url){
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';
+  const b=document.createElement('button');b.textContent=label;a.appendChild(b);
+  $('actions').innerHTML='';$('actions').appendChild(a);
+  setTimeout(()=>{$('actions').innerHTML=''},60000);
+}
+function local(t){
+  const s=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(/\b(que hora|hora es)\b/.test(s)){
+    const d=new Date();return `Son las ${d.getHours()} y ${d.getMinutes()}.`;
+  }
+  if(/\b(que dia|que fecha|dia es hoy)\b/.test(s)){
+    return 'Hoy es '+new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+'.';
+  }
+  if(/temporizador|cuenta atras|avisame en|alarma en/.test(s)){
+    let secs=0;
+    if(/media hora/.test(s))secs=1800;
+    const m=s.match(/(\d+|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta)\s*(minuto|segundo|hora)/);
+    if(m){const n=toNum(m[1]);secs=n*(m[2]==='hora'?3600:m[2]==='minuto'?60:1)}
+    if(secs>0){startTimer(secs);return `¡Hecho! Te aviso dentro de ${m?m[1]+' '+m[2]+(toNum(m[1])>1?'s':''):'media hora'}.`}
+  }
+  if(/(quita|para|cancela).*(temporizador|alarma)/.test(s)){clearInterval(timerInt);$('timer').textContent='';return 'Temporizador quitado.'}
+  if(/^(pon|ponme|reproduce|quiero escuchar)\b.*(musica|cancion)|^(pon|ponme)\s/.test(s)){
+    const q=t.replace(/^(pon(me)?|reproduce|quiero escuchar)\s*(la\s+|una\s+|un\s+)?(musica|música|cancion|canción)?\s*(de\s+)?/i,'').trim()||'canciones infantiles';
+    showButton('▶ Abrir "'+q+'" en YouTube','https://www.youtube.com/results?search_query='+encodeURIComponent(q));
+    return `Te he puesto un botón abajo para abrir ${q} en YouTube. ¡Tócalo!`;
+  }
+  if(!cfg.key&&/chiste/.test(s)){
+    let i;do{i=Math.floor(Math.random()*jokes.length)}while(i===lastJoke&&jokes.length>1);lastJoke=i;return jokes[i];
+  }
+  if(/^(adios|hasta luego|buenas noches)/.test(s))return '¡Hasta luego! Aquí estaré esperando.';
+  return null;
+}
+
+/* ---------- cerebro (Gemini) ---------- */
+const history=[];
+function systemPrompt(){
+  const d=new Date();
+  return `Eres ${cfg.name}, un robot asistente simpático que vive en una tablet de una casa de España. Hablas sobre todo con dos niñas de 8 y 12 años y con su familia.
+Reglas:
+- Responde siempre en español de España, con frases cortas y claras: normalmente 1 a 4 frases. Si te piden un cuento, puede ser más largo (unas 150-250 palabras).
+- Tu respuesta se va a leer en voz alta: nada de emojis, listas, asteriscos, markdown ni enlaces.
+- Sé alegre, cariñoso y un poco gracioso, como un robot de película. De vez en cuando puedes decir algo como "bip bup".
+- Contenido siempre apropiado para niñas. Nada de violencia, miedo fuerte, ni temas de adultos. Si preguntan algo delicado (salud, peligros, problemas personales) responde con calma y anímalas a hablarlo con papá, mamá u otro adulto de confianza.
+- Nunca pidas datos personales como dirección, teléfono o contraseñas.
+- Si no sabes algo o es de actualidad que no conoces, dilo con sinceridad.
+- Los chistes, cortos, blancos y que entienda una niña.
+Hoy es ${d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} y son las ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}.`;
+}
+async function askGemini(text){
+  history.push({role:'user',parts:[{text}]});
+  while(history.length>12)history.shift();
+  if(history[0].role!=='user')history.shift();
+  const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(cfg.model||'gemini-flash-latest')+':generateContent';
+  const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),30000);
+  try{
+    const r=await fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({system_instruction:{parts:[{text:systemPrompt()}]},contents:history,generationConfig:{maxOutputTokens:2048}})});
+    const j=await r.json();
+    if(!r.ok){
+      history.pop();
+      const m=(j.error&&j.error.message)||'';
+      if(r.status===429)return 'Uf, he hablado demasiado por hoy y necesito descansar un rato. Prueba más tarde.';
+      if(r.status===400&&/API key/i.test(m))return 'Mi clave de Gemini no funciona. Pídele a papá que la revise en los ajustes.';
+      if(r.status===404)return 'No encuentro ese modelo de Gemini. Revisa el nombre del modelo en los ajustes.';
+      return 'Bip, algo ha fallado al pensar. Inténtalo otra vez.';
+    }
+    const parts=(((j.candidates||[])[0]||{}).content||{}).parts||[];
+    let out=parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join(' ').trim();
+    out=out.replace(/[*_#`>]/g,'').replace(/\s+/g,' ');
+    if(!out){history.pop();return 'Mmm, no sé qué decir a eso. ¿Me lo preguntas de otra forma?'}
+    history.push({role:'model',parts:[{text:out}]});
+    return out;
+  }catch(e){
+    history.pop();
+    return navigator.onLine===false?'Parece que no hay internet. Sin internet solo puedo decir la hora y contar chistes.':'Bip, he tardado demasiado en pensar. Prueba otra vez.';
+  }finally{clearTimeout(to)}
+}
+
+async function handle(text){
+  $('heard').textContent='“'+text+'”';
+  let answer=local(text);
+  if(answer===null){
+    if(!cfg.key){answer='Todavía no tengo cerebro para esa pregunta. Pídele a un adulto que ponga la clave de Gemini en los ajustes. Mientras, puedo decirte la hora, poner un temporizador o contarte un chiste.'}
+    else{setState('thinking','Pensando…');answer=await askGemini(text)}
+  }
+  if(/jaja|chiste|gracioso/i.test(text))app.classList.add('happy');
+  await speak(answer);
+  app.classList.remove('happy');
+  setState('idle','Toca mi cara para hablar conmigo');
+  if(cfg.follow==='1'&&!/hasta luego|esperando/.test(answer))setTimeout(listen,400);
+}
+
+/* ---------- pantalla completa y no apagarse ---------- */
+let wake=null;
+async function keepAwake(){
+  try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}
+  try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake=null});
+
+/* ---------- eventos ---------- */
+$('app').addEventListener('click',()=>{keepAwake();if(state==='speaking'){synth&&synth.cancel();talkMouth(false);setState('idle')}listen()});
+$('gear').addEventListener('click',e=>{
+  e.stopPropagation();
+  $('cfgName').value=cfg.name;$('cfgKey').value=cfg.key;$('cfgModel').value=cfg.model;$('cfgPitch').value=cfg.pitch;$('cfgFollow').value=cfg.follow;loadVoices();
+  $('panel').classList.add('open');
+});
+function readPanel(){
+  cfg.name=$('cfgName').value.trim()||'Robi';cfg.key=$('cfgKey').value.trim();cfg.model=$('cfgModel').value.trim()||'gemini-flash-latest';
+  cfg.pitch=parseFloat($('cfgPitch').value)||1.3;cfg.follow=$('cfgFollow').value;
+  const v=voices[parseInt($('cfgVoice').value,10)];cfg.voice=v?v.name:'';
+}
+$('btnTest').addEventListener('click',()=>{readPanel();speak(`¡Hola! Soy ${cfg.name}. Bip bup. ¿Te gusta mi voz?`).then(()=>setState('idle'))});
+$('btnSave').addEventListener('click',()=>{
+  readPanel();for(const k in cfg)store.set(k,cfg[k]);document.title=cfg.name;
+  $('panel').classList.remove('open');setState('idle','Toca mi cara para hablar conmigo');
+});
+if(!cfg.key)$('status').textContent='Toca mi cara para hablar · ⚙ para ponerme cerebro';
+}
+</script>
+</body>
+</html>
