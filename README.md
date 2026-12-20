@@ -10,8 +10,12 @@
   <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Gemini_API-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" />
-  <img src="https://img.shields.io/badge/Netlify-00C7B7?style=flat-square&logo=netlify&logoColor=white" />
+  <img src="https://img.shields.io/badge/GitHub_Pages-222222?style=flat-square&logo=githubpages&logoColor=white" />
 </p>
+
+<a href="https://cristian8712.github.io/robi-asistente/"><img src="https://img.shields.io/badge/▶_Pruébalo_en_vivo-5ff3ff?style=for-the-badge&logoColor=black" alt="Pruébalo en vivo" /></a>
+
+<sub>Ábrelo en Chrome (móvil, tablet u ordenador) y toca la cara para hablarle.</sub>
 
 </div>
 
@@ -35,16 +39,16 @@ Tenía en casa una tablet con **Android 8** que ya no servía para casi nada. Lo
 | App | Un único `index.html` con HTML, CSS y JavaScript, sin dependencias |
 | Oído y voz | Web Speech API (`SpeechRecognition` y `speechSynthesis`) |
 | Cerebro | API de Google Gemini, con varios modelos de respaldo |
-| Publicación | Netlify (hace falta HTTPS para usar el micrófono) |
+| Publicación | GitHub Pages / Netlify (hace falta HTTPS para usar el micrófono) |
 
 ## 🚀 Cómo usarlo
 
-1. Publica `index.html` en cualquier hosting con **HTTPS** (por ejemplo, Netlify Drop).
-2. Ábrelo en Chrome en la tablet o el móvil y acepta el permiso del micrófono.
-3. Consigue una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey) y pégala en ⚙️.
+1. Abre la [demo en vivo](https://cristian8712.github.io/robi-asistente/) en Chrome, o publica `index.html` en cualquier hosting con **HTTPS**.
+2. Acepta el permiso del micrófono y toca la cara para hablarle.
+3. Para las preguntas libres, consigue una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey) y pégala en ⚙️.
 4. En el menú de Chrome, elige **«Añadir a pantalla de inicio»** para usarlo como una app.
 
-> 🔐 La clave de Gemini se guarda **solo en el dispositivo** (`localStorage`); no va en el código.
+> 🔐 La clave de Gemini se guarda **solo en el dispositivo** (`localStorage`); no va en el código. Sin clave, Robi sigue diciendo la hora, poniendo temporizadores y contando chistes.
 
 ## 🚧 Próximos pasos
 
